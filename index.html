@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字起こし</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#14161a);--card:light-dark(#fff,#1d2026);--ink:light-dark(#1a1d23,#e8eaee);--sub:light-dark(#5d6573,#9aa3b2);--line:light-dark(#dfe3e9,#2f343d);--acc:#e0115f;--go:#0b1f4b;--sel:light-dark(#dfe7ff,#26345c)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:28px;margin:0 0 4px}
+h2{font-size:19px;margin:0 0 6px}
+.lead{color:var(--sub);margin:0 0 20px;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+button,select,input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#rec{background:var(--go);color:#fff;border-color:var(--go);font-weight:700;min-width:150px}
+#rec.on{background:var(--acc);border-color:var(--acc)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;margin-right:8px;vertical-align:1px}
+#rec.on .dot{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){#rec.on .dot{animation:none}}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--sub)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.panel p{margin:0 0 8px;font-size:13px;color:var(--sub)}
+#speakers{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spk{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.spk.cur{border-color:var(--go);background:var(--sel);box-shadow:0 0 0 2px var(--go) inset}
+.spk button{border:0;border-radius:0;background:transparent;padding:0 12px;font-weight:700}
+.spk .key{font-size:12px;color:var(--sub);font-weight:400;margin-right:4px}
+.spk .x{font-weight:400;color:var(--sub);padding:0 10px}
+#status{font-size:14px;color:var(--sub);margin:0 0 10px;min-height:1.6em}
+#status.err{color:var(--acc);font-weight:700}
+textarea{width:100%;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:17px;line-height:1.8;resize:vertical}
+#out{min-height:48vh}
+#interim{min-height:2em;padding:8px 16px;color:var(--sub);font-style:italic}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.armed{border-color:var(--acc)!important;color:var(--acc)!important}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+#mergeOut{min-height:30vh;margin-top:10px}
+.note{margin-top:20px;font-size:13px;color:var(--sub)}
+.note li{margin:3px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>文字起こし</h1>
+  <p class="lead">マイクの音声をリアルタイムで文字にします。結果は下の欄に追記され、自由に直せます。</p>
+
+  <div class="bar">
+    <button id="rec" type="button"><span class="dot"></span><span id="recLabel">録音開始</span></button>
+    <select id="lang" aria-label="言語">
+      <option value="ja-JP">日本語</option>
+      <option value="en-US">English</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="stamp" checked> 時刻を付ける</label>
+  </div>
+
+  <div class="panel">
+    <h2>話している人</h2>
+    <p>今話している人を押すと、その人の名前が付きます。数字キー（1〜9）でも切り替えられます。名前はダブルクリックで変更できます。</p>
+    <div id="speakers"></div>
+  </div>
+
+  <p id="status">「録音開始」を押すとマイクの使用許可を求められます。</p>
+
+  <textarea id="out" placeholder="ここに文字起こしが入ります"></textarea>
+  <div id="interim" aria-live="polite"></div>
+
+  <div class="foot">
+    <span id="count">0文字</span>
+    <div class="btns">
+      <button id="copy" type="button">コピー</button>
+      <button id="save" type="button">テキストで保存</button>
+      <button id="clear" type="button">クリア</button>
+    </div>
+  </div>
+
+  <details>
+    <summary>複数の端末の記録を1つにまとめる</summary>
+    <p class="lead">1人1台（スマホやPC）でこのページを開き、各自の名前を選んで同時に録音すると、声が重なっても各自の声を拾えます。終わったら各端末で「テキストで保存」し、そのファイルをここで読み込むと時刻順に並べ替えます。端末の時計がずれていると順番がずれます。</p>
+    <div class="bar">
+      <input type="file" id="files" accept=".txt,text/plain" multiple aria-label="テキストファイルを選択">
+      <button id="merge" type="button">時刻順にまとめる</button>
+    </div>
+    <textarea id="mergeOut" placeholder="ファイルを読み込むか、各端末のテキストをここに貼り付けてから「時刻順にまとめる」を押してください"></textarea>
+    <div class="foot">
+      <span></span>
+      <div class="btns">
+        <button id="mergeCopy" type="button">コピー</button>
+        <button id="mergeSave" type="button">テキストで保存</button>
+      </div>
+    </div>
+  </details>
+
+  <ul class="note">
+    <li>Google Chrome または Microsoft Edge で開いてください（Firefoxは非対応です）。</li>
+    <li>声が重なった部分は認識しきれないことがあります。確定しないまま途切れた部分も消さずに残し、末尾に「（不確実）」と付けます。</li>
+    <li>1台で録る場合は、マイクを全員の真ん中に置き、なるべく1人ずつ話すと精度が上がります。</li>
+    <li>音声認識はインターネット接続が必要です。Chromeでは音声がGoogleのサーバーで処理されます。録音前に全員の了承を取ってください。</li>
+    <li>内容はこのブラウザに自動で一時保存されます。大事な記録は「テキストで保存」してください。</li>
+  </ul>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const out = $('out'), interim = $('interim'), status = $('status'), rec = $('rec');
+  const KEY = 'mojiokoshi-text', SKEY = 'mojiokoshi-speakers';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  let recog = null, running = false, pending = '', lastEvent = 0, watchdog = null;
+  let speakers = ['Aさん', 'Bさん', 'Cさん'], cur = -1;   // cur = -1 は「名前なし」
+
+  const setStatus = (msg, err) => { status.textContent = msg; status.className = err ? 'err' : ''; };
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const updateCount = () => { $('count').textContent = out.value.length.toLocaleString() + '文字'; };
+  const persist = () => { store(KEY, out.value); updateCount(); };
+  const pad = n => String(n).padStart(2, '0');
+  const now = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+
+  out.value = load(KEY) || '';
+  updateCount();
+  out.addEventListener('input', persist);
+  try { const s = JSON.parse(load(SKEY)); if (Array.isArray(s.list)) { speakers = s.list.map(String); cur = Number.isInteger(s.cur) ? s.cur : -1; } } catch (e) {}
+
+  /* ---------- 話者 ---------- */
+  const saveSpeakers = () => store(SKEY, JSON.stringify({ list: speakers, cur }));
+  const renderSpeakers = () => {
+    const box = $('speakers');
+    box.textContent = '';
+    const make = (label, idx, key) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'spk' + (cur === idx ? ' cur' : '');
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (key) { const k = document.createElement('span'); k.className = 'key'; k.textContent = key; b.appendChild(k); }
+      b.appendChild(document.createTextNode(label));
+      b.setAttribute('aria-pressed', cur === idx);
+      b.addEventListener('click', () => { cur = idx; saveSpeakers(); renderSpeakers(); });
+      if (idx >= 0) b.addEventListener('dblclick', () => renameSpeaker(idx, wrap));
+      wrap.appendChild(b);
+      if (idx >= 0) {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'x'; x.textContent = '×';
+        x.setAttribute('aria-label', label + 'を削除');
+        x.addEventListener('click', () => { speakers.splice(idx, 1); if (cur === idx) cur = -1; else if (cur > idx) cur--; saveSpeakers(); renderSpeakers(); });
+        wrap.appendChild(x);
+      }
+      box.appendChild(wrap);
+    };
+    make('名前なし', -1, '0');
+    speakers.forEach((n, i) => make(n, i, i < 9 ? String(i + 1) : ''));
+    const add = document.createElement('button');
+    add.type = 'button'; add.textContent = '＋ 人を追加';
+    add.addEventListener('click', () => { speakers.push(String.fromCharCode(65 + speakers.length % 26) + 'さん'); saveSpeakers(); renderSpeakers(); });
+    box.appendChild(add);
+  };
+  const renameSpeaker = (idx, wrap) => {
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.value = speakers[idx]; inp.setAttribute('aria-label', '名前');
+    wrap.replaceWith(inp); inp.focus(); inp.select();
+    const done = () => { const v = inp.value.trim(); if (v) speakers[idx] = v; saveSpeakers(); renderSpeakers(); };
+    inp.addEventListener('blur', done);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = speakers[idx]; inp.blur(); } });
+  };
+  renderSpeakers();
+
+  document.addEventListener('keydown', e => {
+    const t = e.target.tagName;
+    if (t === 'TEXTAREA' || t === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) {
+      const n = Number(e.key);
+      if (n === 0) cur = -1; else if (n <= speakers.length) cur = n - 1; else return;
+      saveSpeakers(); renderSpeakers();
+    }
+  });
+
+  /* ---------- 追記 ---------- */
+  const appendLine = (text, unsure) => {
+    text = text.trim();
+    if (!text) return;
+    const who = cur >= 0 && speakers[cur] ? speakers[cur] + ': ' : '';
+    const line = ($('stamp').checked ? `[${now()}] ` : '') + who + text + (unsure ? '（不確実）' : '');
+    const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+    out.value += (out.value && !out.value.endsWith('\n') ? '\n' : '') + line + '\n';
+    if (atBottom) out.scrollTop = out.scrollHeight;
+    persist();
+  };
+
+  // 確定しないまま途切れた文字を捨てずに残す（声が重なると起きやすい）
+  const flushPending = () => {
+    if (pending.trim()) appendLine(pending, true);
+    pending = '';
+    interim.textContent = '';
+  };
+
+  /* ---------- 音声認識 ---------- */
+  const setRunningUI = on => {
+    rec.classList.toggle('on', on);
+    $('recLabel').textContent = on ? '録音停止' : '録音開始';
+    $('lang').disabled = on;
+  };
+
+  const startSession = () => {
+    recog = new SR();
+    recog.lang = $('lang').value;
+    recog.continuous = true;
+    recog.interimResults = true;
+    recog.maxAlternatives = 1;
+
+    const touch = () => { lastEvent = Date.now(); };
+    recog.onstart = touch;
+    recog.onaudiostart = touch;
+    recog.onspeechstart = touch;
+    recog.onspeechend = touch;
+
+    recog.onresult = e => {
+      touch();
+      let temp = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) appendLine(r[0].transcript, false);
+        else temp += r[0].transcript;
+      }
+      pending = temp;
+      interim.textContent = temp;
+    };
+
+    recog.onerror = e => {
+      touch();
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      const msgs = {
+        'not-allowed': 'マイクの使用が許可されていません。アドレスバーのマイクのアイコンから許可してください。',
+        'service-not-allowed': 'このブラウザでは音声認識が使えません。ChromeかEdgeで開いてください。',
+        'audio-capture': 'マイクが見つかりません。接続を確認してください。',
+        'network': 'ネットワークが不安定です。自動で再接続します…'
+      };
+      const fatal = e.error !== 'network';
+      setStatus(msgs[e.error] || 'エラー: ' + e.error, fatal);
+      if (fatal) stop(true);
+    };
+
+    // 無音や認識の混乱で止まったら、すぐに新しいセッションで再開する
+    recog.onend = () => {
+      flushPending();
+      if (running) setTimeout(() => { if (running) { try { startSession(); } catch (err) {} } }, 150);
+    };
+
+    recog.start();
+    lastEvent = Date.now();
+  };
+
+  const start = () => {
+    try {
+      running = true;
+      startSession();
+      setRunningUI(true);
+      setStatus('録音中… 話した内容が下に追加されていきます。');
+      // 反応が12秒以上ない＝固まったとみなして作り直す
+      clearInterval(watchdog);
+      watchdog = setInterval(() => {
+        if (running && Date.now() - lastEvent > 12000) {
+          lastEvent = Date.now();
+          try { recog.abort(); } catch (e) {}
+        }
+      }, 3000);
+    } catch (e) {
+      running = false;
+      setRunningUI(false);
+      setStatus('開始できませんでした: ' + e.message, true);
+    }
+  };
+
+  const stop = keepMsg => {
+    running = false;
+    clearInterval(watchdog);
+    if (recog) { try { recog.stop(); } catch (e) {} }
+    setRunningUI(false);
+    if (!keepMsg) setStatus('停止しました。');
+  };
+
+  if (!SR) {
+    rec.disabled = true;
+    setStatus('このブラウザは音声認識に対応していません。Google Chrome か Microsoft Edge で開いてください。', true);
+  }
+  rec.addEventListener('click', () => running ? stop() : start());
+
+  /* ---------- コピー・保存・クリア ---------- */
+  const copyText = async (ta) => {
+    try { await navigator.clipboard.writeText(ta.value); setStatus('コピーしました。'); }
+    catch (e) { ta.select(); setStatus('自動コピーできませんでした。選択した状態なので Ctrl+C（Macは⌘+C）でコピーしてください。', true); }
+  };
+  const saveText = (text, prefix) => {
+    const d = new Date();
+    const name = `${prefix}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(name + ' を保存しました。');
+  };
+  $('copy').addEventListener('click', () => copyText(out));
+  $('save').addEventListener('click', () => saveText(out.value, '文字起こし' + (cur >= 0 ? '_' + speakers[cur] : '')));
+
+  let armTimer = null;
+  $('clear').addEventListener('click', () => {
+    const b = $('clear');
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed'); b.textContent = 'もう一度押すと消去';
+      clearTimeout(armTimer);
+      armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = 'クリア'; }, 3000);
+      return;
+    }
+    clearTimeout(armTimer);
+    b.classList.remove('armed'); b.textContent = 'クリア';
+    out.value = ''; persist(); setStatus('消去しました。');
+  });
+
+  /* ---------- 複数端末の記録を時刻順にまとめる ---------- */
+  const mergeOut = $('mergeOut');
+  $('files').addEventListener('change', async e => {
+    const texts = await Promise.all([...e.target.files].map(f => f.text()));
+    mergeOut.value = texts.join('\n');
+    setStatus(e.target.files.length + '件のファイルを読み込みました。「時刻順にまとめる」を押してください。');
+  });
+
+  $('merge').addEventListener('click', () => {
+    const re = /^\[(\d{1,2}):(\d{2}):(\d{2})\]\s?/;
+    const entries = [];
+    let order = 0, skipped = 0;
+    for (const raw of mergeOut.value.split(/\r?\n/)) {
+      const line = raw.trimEnd();
+      if (!line.trim()) continue;
+      const m = line.match(re);
+      if (m) entries.push({ t: (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), i: order++, text: line });
+      else if (entries.length) entries[entries.length - 1].text += '\n' + line;
+      else skipped++;
+    }
+    if (!entries.length) { setStatus('時刻付きの行が見つかりませんでした。「時刻を付ける」をオンにして録音したテキストを使ってください。', true); return; }
+    entries.sort((a, b) => a.t - b.t || a.i - b.i);
+    mergeOut.value = entries.map(x => x.text).join('\n') + '\n';
+    setStatus(`${entries.length}行を時刻順に並べ替えました。` + (skipped ? `（時刻のない先頭の${skipped}行は除外）` : ''));
+  });
+  $('mergeCopy').addEventListener('click', () => copyText(mergeOut));
+  $('mergeSave').addEventListener('click', () => saveText(mergeOut.value, '文字起こし_まとめ'));
+}
+</script>
+</body>
+</html>
