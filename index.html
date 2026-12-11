@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>文字起こし</title>
+<meta name="theme-color" content="#0b1f4b">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1f4b'/%3E%3Crect x='24' y='11' width='16' height='28' rx='8' fill='%23fff'/%3E%3Cpath d='M17 31a15 15 0 0 0 30 0' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M32 46v7M24 53h16' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='49' cy='15' r='6' fill='%23e0115f'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#14161a);--card:light-dark(#fff,#1d2026);--ink:light-dark(#1a1d23,#e8eaee);--sub:light-dark(#5d6573,#9aa3b2);--line:light-dark(#dfe3e9,#2f343d);--acc:#e0115f;--go:#0b1f4b;--sel:light-dark(#dfe7ff,#26345c)}
 *{box-sizing:border-box}
@@ -15,6 +17,7 @@ h2{font-size:19px;margin:0 0 6px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 button,select,input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 button{cursor:pointer}
+button:disabled,select:disabled,input:disabled{opacity:.55;cursor:not-allowed}
 button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #rec{background:var(--go);color:#fff;border-color:var(--go);font-weight:700;min-width:150px}
 #rec.on{background:var(--acc);border-color:var(--acc)}
@@ -22,9 +25,11 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 #rec.on .dot{animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){#rec.on .dot{animation:none}}
-label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--sub)}
+#elapsed{font-variant-numeric:tabular-nums;font-weight:700;color:var(--acc);min-width:4.5em}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--sub);min-height:32px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
 .panel p{margin:0 0 8px;font-size:13px;color:var(--sub)}
+.opts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:8px}
 #speakers{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .spk{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .spk.cur{border-color:var(--go);background:var(--sel);box-shadow:0 0 0 2px var(--go) inset}
@@ -35,15 +40,18 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--sub
 #status.err{color:var(--acc);font-weight:700}
 textarea{width:100%;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:17px;line-height:1.8;resize:vertical}
 #out{min-height:48vh}
+#dict{min-height:110px;font-size:15px;line-height:1.6;padding:10px 12px}
 #interim{min-height:2em;padding:8px 16px;color:var(--sub);font-style:italic}
 .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .armed{border-color:var(--acc)!important;color:var(--acc)!important}
-details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+details{margin-top:14px}
+details.sec{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
 summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 #mergeOut{min-height:30vh;margin-top:10px}
 .note{margin-top:20px;font-size:13px;color:var(--sub)}
 .note li{margin:3px 0}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -53,17 +61,32 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   <div class="bar">
     <button id="rec" type="button"><span class="dot"></span><span id="recLabel">録音開始</span></button>
+    <span id="elapsed" aria-live="off"></span>
     <select id="lang" aria-label="言語">
       <option value="ja-JP">日本語</option>
       <option value="en-US">English</option>
     </select>
-    <label class="chk"><input type="checkbox" id="stamp" checked> 時刻を付ける</label>
   </div>
 
   <div class="panel">
     <h2>話している人</h2>
     <p>今話している人を押すと、その人の名前が付きます。数字キー（1〜9）でも切り替えられます。名前はダブルクリックで変更できます。</p>
     <div id="speakers"></div>
+  </div>
+
+  <div class="panel">
+    <h2>読みやすさと精度</h2>
+    <p>録音中は誤操作を防ぐため変更できません。</p>
+    <div class="opts">
+      <label class="chk"><input type="checkbox" id="stamp" checked> 時刻を付ける</label>
+      <label class="chk"><input type="checkbox" id="punct" checked> 句点（。）と改行を自動で入れる</label>
+      <label class="chk"><input type="checkbox" id="filler" checked> 「えっと」「あの」などを省く</label>
+    </div>
+    <details>
+      <summary>単語登録（よく間違える言葉を自動で直す）</summary>
+      <p>1行に1つ、「間違った言葉 → 正しい言葉」の形で書きます。録音中の新しい文に自動で反映されます。対応しているブラウザでは、右側の言葉を聞き取りやすくする設定にも使います。</p>
+      <textarea id="dict" spellcheck="false" placeholder="例：&#10;政策 → 制作&#10;稲岸市 → 稲城市&#10;足の助 → 梨之助"></textarea>
+    </details>
   </div>
 
   <p id="status">「録音開始」を押すとマイクの使用許可を求められます。</p>
@@ -74,13 +97,15 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   <div class="foot">
     <span id="count">0文字</span>
     <div class="btns">
+      <button id="tidy" type="button" title="スペース・句点・単語登録・言いよどみを、今のテキスト全体にまとめて反映します">今のテキストを整える</button>
+      <button id="undo" type="button" hidden>元に戻す</button>
       <button id="copy" type="button">コピー</button>
       <button id="save" type="button">テキストで保存</button>
       <button id="clear" type="button">クリア</button>
     </div>
   </div>
 
-  <details>
+  <details class="sec">
     <summary>複数の端末の記録を1つにまとめる</summary>
     <p class="lead">1人1台（スマホやPC）でこのページを開き、各自の名前を選んで同時に録音すると、声が重なっても各自の声を拾えます。終わったら各端末で「テキストで保存」し、そのファイルをここで読み込むと時刻順に並べ替えます。端末の時計がずれていると順番がずれます。</p>
     <div class="bar">
@@ -99,8 +124,9 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   <ul class="note">
     <li>Google Chrome または Microsoft Edge で開いてください（Firefoxは非対応です）。</li>
+    <li>精度を上げるコツ：マイクは話す人の近くに置く（PCの内蔵マイクより、スマホやピンマイクを近くに置くほうが正確です）。なるべく1人ずつ話す。</li>
     <li>声が重なった部分は認識しきれないことがあります。確定しないまま途切れた部分も消さずに残し、末尾に「（不確実）」と付けます。</li>
-    <li>1台で録る場合は、マイクを全員の真ん中に置き、なるべく1人ずつ話すと精度が上がります。</li>
+    <li>過去の記録を貼り付けて「今のテキストを整える」を押すと、スペースや句点、単語登録をまとめて反映できます。</li>
     <li>音声認識はインターネット接続が必要です。Chromeでは音声がGoogleのサーバーで処理されます。録音前に全員の了承を取ってください。</li>
     <li>内容はこのブラウザに自動で一時保存されます。大事な記録は「テキストで保存」してください。</li>
   </ul>
@@ -110,10 +136,11 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 {
   const $ = id => document.getElementById(id);
   const out = $('out'), interim = $('interim'), status = $('status'), rec = $('rec');
-  const KEY = 'mojiokoshi-text', SKEY = 'mojiokoshi-speakers';
+  const KEY = 'mojiokoshi-text', SKEY = 'mojiokoshi-speakers', OKEY = 'mojiokoshi-options';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   let recog = null, running = false, pending = '', lastEvent = 0, watchdog = null;
+  let startedAt = 0, clock = null, wakeLock = null, phrasesOK = true, undoText = null;
   let speakers = ['Aさん', 'Bさん', 'Cさん'], cur = -1;   // cur = -1 は「名前なし」
 
   const setStatus = (msg, err) => { status.textContent = msg; status.className = err ? 'err' : ''; };
@@ -126,8 +153,69 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   out.value = load(KEY) || '';
   updateCount();
-  out.addEventListener('input', persist);
+  out.addEventListener('input', () => { persist(); hideUndo(); });
   try { const s = JSON.parse(load(SKEY)); if (Array.isArray(s.list)) { speakers = s.list.map(String); cur = Number.isInteger(s.cur) ? s.cur : -1; } } catch (e) {}
+
+  /* ---------- 設定（保存して次回も使う） ---------- */
+  const optIds = ['stamp', 'punct', 'filler'];
+  try {
+    const o = JSON.parse(load(OKEY)) || {};
+    optIds.forEach(id => { if (typeof o[id] === 'boolean') $(id).checked = o[id]; });
+    if (typeof o.dict === 'string') $('dict').value = o.dict;
+    if (typeof o.lang === 'string') $('lang').value = o.lang;
+  } catch (e) {}
+  const saveOpts = () => {
+    const o = { dict: $('dict').value, lang: $('lang').value };
+    optIds.forEach(id => { o[id] = $(id).checked; });
+    store(OKEY, JSON.stringify(o));
+  };
+  [...optIds, 'lang'].forEach(id => $(id).addEventListener('change', saveOpts));
+  $('dict').addEventListener('input', saveOpts);
+
+  /* ---------- 文字の整え（スペース・言いよどみ・単語登録・句点） ---------- */
+  const FILLERS = new Set(['え', 'えー', 'えっと', 'えーと', 'えーっと', 'ええと', 'あの', 'あのー', 'あのう',
+    'ま', 'まあ', 'まー', 'うーん', 'んー', 'ふん', 'ふーん']);
+  const isJa = () => $('lang').value.startsWith('ja');
+
+  const tokenize = text => {
+    const t = text.trim();
+    if (!t) return [];
+    if (/\s/.test(t)) return t.split(/\s+/);
+    if ($('filler').checked && isJa() && window.Intl && Intl.Segmenter) {
+      return [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(t)].map(s => s.segment).filter(s => s.trim());
+    }
+    return [t];
+  };
+
+  // 英数字どうしの間だけスペースを残し、日本語の単語間のスペースは詰める
+  const joinTokens = tokens => tokens.reduce((s, tk) =>
+    s + (s && /[A-Za-z0-9]$/.test(s) && /^[A-Za-z0-9]/.test(tk) ? ' ' : '') + tk, '');
+
+  const parseDict = () => $('dict').value.split(/\r?\n/).map(line => {
+    const m = line.match(/^\s*(.+?)\s*(?:→|->|=>|＝|=|\t)\s*(.+?)\s*$/);
+    return m ? { from: m[1].replace(/\s+/g, ''), to: m[2] } : null;
+  }).filter(r => r && r.from && r.from !== r.to).sort((a, b) => b.from.length - a.from.length);
+
+  const applyDict = s => parseDict().reduce((acc, r) => acc.split(r.from).join(r.to), s);
+
+  // 「〜ます」「〜です」などで文が終わったところに句点を入れる（続きの言葉が来る場合は入れない）
+  const punctuate = s => {
+    if (/[。？！?!]/.test(s)) return s;
+    s = s.replace(/(ですか|ますか|ませんか|ましたか|でしたか|でしょうか|ましょうか)(?!ね|ら|な|も|と|って|[。？])/g, '$1？');
+    s = s.replace(/(ませんでした|ました|ません|ます|でした|です|ください|ましょう)(?![。？]|か|が|けど|けれ|ので|のに|の|から|ね|よ(?!ろ)|し(?!か)|と|って|っけ|ら|わ|な|も|でしょ|だろ)/g, '$1。');
+    return s;
+  };
+
+  // 1回分の認識結果 → 整えた文の配列
+  const processText = raw => {
+    let tokens = tokenize(raw);
+    if ($('filler').checked && isJa()) tokens = tokens.filter(t => !FILLERS.has(t));
+    let s = joinTokens(tokens);
+    if (!s) return [];
+    s = applyDict(s);
+    if (!($('punct').checked && isJa())) return [s];
+    return punctuate(s).split(/(?<=[。？])/).map(x => x.trim()).filter(Boolean);
+  };
 
   /* ---------- 話者 ---------- */
   const saveSpeakers = () => store(SKEY, JSON.stringify({ list: speakers, cur }));
@@ -173,7 +261,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   document.addEventListener('keydown', e => {
     const t = e.target.tagName;
-    if (t === 'TEXTAREA' || t === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (t === 'TEXTAREA' || t === 'INPUT' || t === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9]$/.test(e.key)) {
       const n = Number(e.key);
       if (n === 0) cur = -1; else if (n <= speakers.length) cur = n - 1; else return;
@@ -183,14 +271,16 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   /* ---------- 追記 ---------- */
   const appendLine = (text, unsure) => {
-    text = text.trim();
-    if (!text) return;
+    const sentences = processText(text);
+    if (!sentences.length) return;
+    if (unsure) sentences[sentences.length - 1] += '（不確実）';
     const who = cur >= 0 && speakers[cur] ? speakers[cur] + ': ' : '';
-    const line = ($('stamp').checked ? `[${now()}] ` : '') + who + text + (unsure ? '（不確実）' : '');
+    const head = ($('stamp').checked ? `[${now()}] ` : '') + who;
     const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
-    out.value += (out.value && !out.value.endsWith('\n') ? '\n' : '') + line + '\n';
+    out.value += (out.value && !out.value.endsWith('\n') ? '\n' : '') + head + sentences.join('\n') + '\n';
     if (atBottom) out.scrollTop = out.scrollHeight;
     persist();
+    hideUndo();
   };
 
   // 確定しないまま途切れた文字を捨てずに残す（声が重なると起きやすい）
@@ -200,11 +290,27 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     interim.textContent = '';
   };
 
+  /* ---------- 画面の自動スリープを防ぐ（長い会議で録音が止まらないように） ---------- */
+  const lockScreen = async () => {
+    try { if ('wakeLock' in navigator && running) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  };
+  const unlockScreen = () => { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running) lockScreen(); });
+  window.addEventListener('beforeunload', e => { if (running) { e.preventDefault(); e.returnValue = ''; } });
+
   /* ---------- 音声認識 ---------- */
   const setRunningUI = on => {
     rec.classList.toggle('on', on);
     $('recLabel').textContent = on ? '録音停止' : '録音開始';
-    $('lang').disabled = on;
+    // 録音中は設定を固定（時刻が途中で消えるなどの誤操作を防ぐ）
+    [...optIds, 'lang', 'dict', 'tidy'].forEach(id => { $(id).disabled = on; });
+    clearInterval(clock);
+    if (on) {
+      const tick = () => { const s = Math.floor((Date.now() - startedAt) / 1000); $('elapsed').textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+      tick(); clock = setInterval(tick, 1000);
+    } else {
+      $('elapsed').textContent = '';
+    }
   };
 
   const startSession = () => {
@@ -213,6 +319,12 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     recog.continuous = true;
     recog.interimResults = true;
     recog.maxAlternatives = 1;
+
+    // 単語登録した言葉を聞き取りやすくする（対応ブラウザのみ）
+    if (phrasesOK && 'SpeechRecognitionPhrase' in window) {
+      const words = [...new Set(parseDict().map(r => r.to))].slice(0, 100);
+      if (words.length) { try { recog.phrases = words.map(w => new window.SpeechRecognitionPhrase(w, 5.0)); } catch (e) { phrasesOK = false; } }
+    }
 
     const touch = () => { lastEvent = Date.now(); };
     recog.onstart = touch;
@@ -229,16 +341,18 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
         else temp += r[0].transcript;
       }
       pending = temp;
-      interim.textContent = temp;
+      interim.textContent = joinTokens(tokenize(temp));
     };
 
     recog.onerror = e => {
       touch();
       if (e.error === 'no-speech' || e.error === 'aborted') return;
+      if (e.error === 'phrases-not-supported') { phrasesOK = false; return; }  // 未対応なら単語の聞き取り強化だけ外して続ける
       const msgs = {
         'not-allowed': 'マイクの使用が許可されていません。アドレスバーのマイクのアイコンから許可してください。',
         'service-not-allowed': 'このブラウザでは音声認識が使えません。ChromeかEdgeで開いてください。',
         'audio-capture': 'マイクが見つかりません。接続を確認してください。',
+        'language-not-supported': 'この言語はこのブラウザで使えません。',
         'network': 'ネットワークが不安定です。自動で再接続します…'
       };
       const fatal = e.error !== 'network';
@@ -259,8 +373,10 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   const start = () => {
     try {
       running = true;
+      startedAt = Date.now();
       startSession();
       setRunningUI(true);
+      lockScreen();
       setStatus('録音中… 話した内容が下に追加されていきます。');
       // 反応が12秒以上ない＝固まったとみなして作り直す
       clearInterval(watchdog);
@@ -282,6 +398,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     clearInterval(watchdog);
     if (recog) { try { recog.stop(); } catch (e) {} }
     setRunningUI(false);
+    unlockScreen();
     if (!keepMsg) setStatus('停止しました。');
   };
 
@@ -290,6 +407,37 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     setStatus('このブラウザは音声認識に対応していません。Google Chrome か Microsoft Edge で開いてください。', true);
   }
   rec.addEventListener('click', () => running ? stop() : start());
+
+  /* ---------- 今のテキストを整える ---------- */
+  const hideUndo = () => { undoText = null; $('undo').hidden = true; };
+  $('tidy').addEventListener('click', () => {
+    const before = out.value;
+    const lines = [];
+    for (const line of before.split(/\r?\n/)) {
+      if (!line.trim()) { lines.push(line); continue; }
+      const m = line.match(/^(\[\d{1,2}:\d{2}:\d{2}\]\s?)?(.*)$/);
+      let head = m[1] || '', body = m[2];
+      if (head) { const sp = body.match(/^([^:：\s]{1,12}[:：]\s?)/); if (sp) { head += sp[1]; body = body.slice(sp[1].length); } }
+      const unsure = /（不確実）\s*$/.test(body);
+      body = body.replace(/（不確実）\s*$/, '');
+      const sentences = processText(body);
+      if (!sentences.length) { if (head.trim()) lines.push(head.trimEnd()); continue; }
+      if (unsure) sentences[sentences.length - 1] += '（不確実）';
+      lines.push(head + sentences.join('\n'));
+    }
+    const after = lines.join('\n');
+    if (after === before) { setStatus('整える箇所はありませんでした。'); return; }
+    out.value = after;
+    persist();
+    undoText = before;
+    $('undo').hidden = false;
+    setStatus('テキスト全体を整えました。気に入らなければ「元に戻す」を押してください。');
+  });
+  $('undo').addEventListener('click', () => {
+    if (undoText === null) return;
+    out.value = undoText; persist(); hideUndo();
+    setStatus('元に戻しました。');
+  });
 
   /* ---------- コピー・保存・クリア ---------- */
   const copyText = async (ta) => {
@@ -319,7 +467,8 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     }
     clearTimeout(armTimer);
     b.classList.remove('armed'); b.textContent = 'クリア';
-    out.value = ''; persist(); setStatus('消去しました。');
+    undoText = out.value; $('undo').hidden = false;
+    out.value = ''; persist(); setStatus('消去しました。間違えた場合は「元に戻す」で戻せます。');
   });
 
   /* ---------- 複数端末の記録を時刻順にまとめる ---------- */
