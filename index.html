@@ -10,13 +10,14 @@
 :root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#14161a);--card:light-dark(#fff,#1d2026);--ink:light-dark(#1a1d23,#e8eaee);--sub:light-dark(#5d6573,#9aa3b2);--line:light-dark(#dfe3e9,#2f343d);--acc:#e0115f;--go:#0b1f4b;--sel:light-dark(#dfe7ff,#26345c)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
-main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
 h1{font-size:28px;margin:0 0 4px}
 h2{font-size:19px;margin:0 0 6px}
-.lead{color:var(--sub);margin:0 0 20px;font-size:14px}
+.lead{color:var(--sub);margin:0 0 18px;font-size:14px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 button,select,input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 button{cursor:pointer}
+button.small{min-height:36px;padding:0 12px;font-size:14px}
 button:disabled,select:disabled,input:disabled{opacity:.55;cursor:not-allowed}
 button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #rec{background:var(--go);color:#fff;border-color:var(--go);font-weight:700;min-width:150px}
@@ -25,10 +26,19 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 #rec.on .dot{animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){#rec.on .dot{animation:none}}
-#elapsed{font-variant-numeric:tabular-nums;font-weight:700;color:var(--acc);min-width:4.5em}
+#elapsed{font-variant-numeric:tabular-nums;font-weight:700;color:var(--acc)}
 label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--sub);min-height:32px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
 .panel p{margin:0 0 8px;font-size:13px;color:var(--sub)}
+.proj{border-color:var(--go);box-shadow:0 0 0 1px var(--go) inset}
+.row{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px 10px;align-items:start;margin:8px 0}
+.cell{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font-size:13px;font-weight:700;color:var(--sub);padding-top:11px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{white-space:nowrap;font-weight:700}
+.chip.cur{background:var(--go);color:#fff;border-color:var(--go)}
+.chip .n{font-weight:400;font-size:12px;opacity:.75;margin-left:6px}
+#session{max-width:100%;min-width:14em}
 .opts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:8px}
 #speakers{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .spk{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -45,19 +55,46 @@ textarea{width:100%;padding:16px;border-radius:12px;border:1px solid var(--line)
 .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .armed{border-color:var(--acc)!important;color:var(--acc)!important}
-details{margin-top:14px}
+details{margin-top:10px}
 details.sec{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
 summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 #mergeOut{min-height:30vh;margin-top:10px}
 .note{margin-top:20px;font-size:13px;color:var(--sub)}
 .note li{margin:3px 0}
 [hidden]{display:none!important}
+@media (max-width:600px){.row{grid-template-columns:1fr}.lbl{padding-top:0}#session{flex:1 1 100%}}
 </style>
 </head>
 <body>
 <main>
   <h1>文字起こし</h1>
-  <p class="lead">マイクの音声をリアルタイムで文字にします。結果は下の欄に追記され、自由に直せます。</p>
+  <p class="lead">マイクの音声をリアルタイムで文字にします。企画（プロジェクト）ごとに記録を分けて保存できます。</p>
+
+  <section class="panel proj" aria-label="プロジェクトと記録">
+    <div class="row">
+      <span class="lbl">プロジェクト</span>
+      <div>
+        <div id="projects" class="chips"></div>
+        <div class="cell" style="margin-top:8px">
+          <button id="renameProject" class="small" type="button">名前を変える</button>
+          <button id="delProject" class="small" type="button">このプロジェクトを削除</button>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl">記録</span>
+      <div>
+        <div class="cell">
+          <select id="session" aria-label="記録を選ぶ"></select>
+          <button id="newSession" type="button">＋ 新しい記録</button>
+        </div>
+        <div class="cell" style="margin-top:8px">
+          <button id="renameSession" class="small" type="button">記録の名前を変える</button>
+          <button id="delSession" class="small" type="button">この記録を削除</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <div class="bar">
     <button id="rec" type="button"><span class="dot"></span><span id="recLabel">録音開始</span></button>
@@ -70,7 +107,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   <div class="panel">
     <h2>話している人</h2>
-    <p>今話している人を押すと、その人の名前が付きます。数字キー（1〜9）でも切り替えられます。名前はダブルクリックで変更できます。</p>
+    <p>今話している人を押すと、その人の名前が付きます。数字キー（1〜9）でも切り替えられます。名前はダブルクリックで変更できます。メンバーはプロジェクトごとに保存されます。</p>
     <div id="speakers"></div>
   </div>
 
@@ -80,12 +117,13 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     <div class="opts">
       <label class="chk"><input type="checkbox" id="stamp" checked> 時刻を付ける</label>
       <label class="chk"><input type="checkbox" id="punct" checked> 句点（。）と改行を自動で入れる</label>
-      <label class="chk"><input type="checkbox" id="filler" checked> 「えっと」「あの」などを省く</label>
+      <label class="chk"><input type="checkbox" id="filler" checked> 「えっと」「あの」や、繰り返しの相づちを省く</label>
+      <label class="chk"><input type="checkbox" id="dedupe" checked> 同じ言葉が2回記録されたら1回にする</label>
     </div>
     <details>
-      <summary>単語登録（よく間違える言葉を自動で直す）</summary>
+      <summary>単語登録（このプロジェクト用）</summary>
       <p>1行に1つ、「間違った言葉 → 正しい言葉」の形で書きます。録音中の新しい文に自動で反映されます。対応しているブラウザでは、右側の言葉を聞き取りやすくする設定にも使います。</p>
-      <textarea id="dict" spellcheck="false" placeholder="例：&#10;政策 → 制作&#10;稲岸市 → 稲城市&#10;足の助 → 梨之助"></textarea>
+      <textarea id="dict" spellcheck="false" placeholder="例：&#10;メティ → メイティ&#10;ネイティ → メイティ&#10;政策 → 制作"></textarea>
     </details>
   </div>
 
@@ -97,7 +135,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   <div class="foot">
     <span id="count">0文字</span>
     <div class="btns">
-      <button id="tidy" type="button" title="スペース・句点・単語登録・言いよどみを、今のテキスト全体にまとめて反映します">今のテキストを整える</button>
+      <button id="tidy" type="button" title="スペース・句点・単語登録・相づち・重複を、今の記録全体にまとめて反映します">今のテキストを整える</button>
       <button id="undo" type="button" hidden>元に戻す</button>
       <button id="copy" type="button">コピー</button>
       <button id="save" type="button">テキストで保存</button>
@@ -110,25 +148,36 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     <p class="lead">1人1台（スマホやPC）でこのページを開き、各自の名前を選んで同時に録音すると、声が重なっても各自の声を拾えます。終わったら各端末で「テキストで保存」し、そのファイルをここで読み込むと時刻順に並べ替えます。端末の時計がずれていると順番がずれます。</p>
     <div class="bar">
       <input type="file" id="files" accept=".txt,text/plain" multiple aria-label="テキストファイルを選択">
+      <button id="mergeAddCurrent" type="button">今の記録を追加</button>
       <button id="merge" type="button">時刻順にまとめる</button>
     </div>
     <textarea id="mergeOut" placeholder="ファイルを読み込むか、各端末のテキストをここに貼り付けてから「時刻順にまとめる」を押してください"></textarea>
     <div class="foot">
       <span></span>
       <div class="btns">
+        <button id="mergeToSession" type="button">新しい記録として保存</button>
         <button id="mergeCopy" type="button">コピー</button>
         <button id="mergeSave" type="button">テキストで保存</button>
       </div>
     </div>
   </details>
 
+  <details class="sec">
+    <summary>データのバックアップ（別のPCに移す）</summary>
+    <p class="lead">記録はこのブラウザの中だけに保存されています。全プロジェクトをファイルに書き出しておくと、別のPCやブラウザで読み込めます。読み込んだプロジェクトは、今あるものに追加されます（上書きはしません）。</p>
+    <div class="bar">
+      <button id="exportAll" type="button">全データを書き出す</button>
+      <label class="chk">読み込む：<input type="file" id="importFile" accept=".json,application/json" aria-label="バックアップファイルを選択"></label>
+    </div>
+  </details>
+
   <ul class="note">
     <li>Google Chrome または Microsoft Edge で開いてください（Firefoxは非対応です）。</li>
     <li>精度を上げるコツ：マイクは話す人の近くに置く（PCの内蔵マイクより、スマホやピンマイクを近くに置くほうが正確です）。なるべく1人ずつ話す。</li>
+    <li>録音中に1分半以上文字にならないと、上に注意が出ます。マイクに声が届いているか確認してください。</li>
     <li>声が重なった部分は認識しきれないことがあります。確定しないまま途切れた部分も消さずに残し、末尾に「（不確実）」と付けます。</li>
-    <li>過去の記録を貼り付けて「今のテキストを整える」を押すと、スペースや句点、単語登録をまとめて反映できます。</li>
+    <li>過去の記録を貼り付けて「今のテキストを整える」を押すと、スペースや句点、単語登録、重複の削除をまとめて反映できます。</li>
     <li>音声認識はインターネット接続が必要です。Chromeでは音声がGoogleのサーバーで処理されます。録音前に全員の了承を取ってください。</li>
-    <li>内容はこのブラウザに自動で一時保存されます。大事な記録は「テキストで保存」してください。</li>
   </ul>
 </main>
 
@@ -136,177 +185,345 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 {
   const $ = id => document.getElementById(id);
   const out = $('out'), interim = $('interim'), status = $('status'), rec = $('rec');
-  const KEY = 'mojiokoshi-text', SKEY = 'mojiokoshi-speakers', OKEY = 'mojiokoshi-options';
+  const DB_KEY = 'mojiokoshi-v2';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const pad = n => String(n).padStart(2, '0');
+  const now = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const fmtTitle = ts => { const d = new Date(ts); return `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）${pad(d.getHours())}:${pad(d.getMinutes())}の記録`; };
 
   let recog = null, running = false, pending = '', lastEvent = 0, watchdog = null;
   let startedAt = 0, clock = null, wakeLock = null, phrasesOK = true, undoText = null;
-  let speakers = ['Aさん', 'Bさん', 'Cさん'], cur = -1;   // cur = -1 は「名前なし」
+  let lastNorm = '', lastAt = 0, lastAppendAt = 0, stallWarned = false;
 
   const setStatus = (msg, err) => { status.textContent = msg; status.className = err ? 'err' : ''; };
-  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const updateCount = () => { $('count').textContent = out.value.length.toLocaleString() + '文字'; };
-  const persist = () => { store(KEY, out.value); updateCount(); };
-  const pad = n => String(n).padStart(2, '0');
-  const now = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 
-  out.value = load(KEY) || '';
-  updateCount();
-  out.addEventListener('input', () => { persist(); hideUndo(); });
-  try { const s = JSON.parse(load(SKEY)); if (Array.isArray(s.list)) { speakers = s.list.map(String); cur = Number.isInteger(s.cur) ? s.cur : -1; } } catch (e) {}
+  /* ---------- 保存データ（プロジェクト → 記録） ---------- */
+  const makeSession = (title, text) => { const t = Date.now(); return { id: newId(), title: title || fmtTitle(t), created: t, text: text || '' }; };
+  const makeProject = name => { const s = makeSession(); return { id: newId(), name, dict: '', speakers: ['Aさん', 'Bさん', 'Cさん'], cur: -1, sessions: [s], sid: s.id }; };
+  const readLS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 
-  /* ---------- 設定（保存して次回も使う） ---------- */
-  const optIds = ['stamp', 'punct', 'filler'];
-  try {
-    const o = JSON.parse(load(OKEY)) || {};
-    optIds.forEach(id => { if (typeof o[id] === 'boolean') $(id).checked = o[id]; });
-    if (typeof o.dict === 'string') $('dict').value = o.dict;
-    if (typeof o.lang === 'string') $('lang').value = o.lang;
-  } catch (e) {}
-  const saveOpts = () => {
-    const o = { dict: $('dict').value, lang: $('lang').value };
-    optIds.forEach(id => { o[id] = $(id).checked; });
-    store(OKEY, JSON.stringify(o));
+  const loadDB = () => {
+    try {
+      const d = JSON.parse(readLS(DB_KEY));
+      if (d && Array.isArray(d.projects) && d.projects.length) return d;
+    } catch (e) {}
+    // 以前の版のデータがあれば、1つのプロジェクトとして引き継ぐ
+    const d = { projects: [], pid: '', options: { stamp: true, punct: true, filler: true, dedupe: true, lang: 'ja-JP' } };
+    const oldText = readLS('mojiokoshi-text');
+    let p = makeProject(oldText ? 'これまでの記録' : 'マイプロジェクト');
+    if (oldText) p.sessions[0] = Object.assign(p.sessions[0], { title: 'これまでの記録', text: oldText }), p.sid = p.sessions[0].id;
+    try { const s = JSON.parse(readLS('mojiokoshi-speakers')); if (s && Array.isArray(s.list)) { p.speakers = s.list.map(String); p.cur = Number.isInteger(s.cur) ? s.cur : -1; } } catch (e) {}
+    try { const o = JSON.parse(readLS('mojiokoshi-options')) || {}; if (typeof o.dict === 'string') p.dict = o.dict; ['stamp', 'punct', 'filler', 'lang'].forEach(k => { if (k in o) d.options[k] = o[k]; }); } catch (e) {}
+    d.projects.push(p); d.pid = p.id;
+    return d;
   };
-  [...optIds, 'lang'].forEach(id => $(id).addEventListener('change', saveOpts));
-  $('dict').addEventListener('input', saveOpts);
+  const db = loadDB();
+  let saveTimer = null;
+  const saveDB = () => {
+    clearTimeout(saveTimer);
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    catch (e) { setStatus('ブラウザの保存容量がいっぱいです。「データのバックアップ」で書き出してから、古い記録を削除してください。', true); }
+  };
+  const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveDB, 400); };
+  window.addEventListener('pagehide', saveDB);
 
-  /* ---------- 文字の整え（スペース・言いよどみ・単語登録・句点） ---------- */
-  const FILLERS = new Set(['え', 'えー', 'えっと', 'えーと', 'えーっと', 'ええと', 'あの', 'あのー', 'あのう',
+  const P = () => db.projects.find(p => p.id === db.pid) || db.projects[0];
+  const S = () => { const p = P(); return p.sessions.find(s => s.id === p.sid) || p.sessions[0]; };
+
+  /* ---------- 設定（全プロジェクト共通） ---------- */
+  const optIds = ['stamp', 'punct', 'filler', 'dedupe'];
+  optIds.forEach(id => { if (typeof db.options[id] === 'boolean') $(id).checked = db.options[id]; });
+  if (db.options.lang) $('lang').value = db.options.lang;
+  [...optIds, 'lang'].forEach(id => $(id).addEventListener('change', () => {
+    optIds.forEach(k => { db.options[k] = $(k).checked; });
+    db.options.lang = $('lang').value;
+    saveDB();
+  }));
+  $('dict').addEventListener('input', () => { P().dict = $('dict').value; saveSoon(); });
+
+  /* ---------- 文字の整え ---------- */
+  const FILLERS = new Set(['あ', 'え', 'えー', 'えっと', 'えーと', 'えーっと', 'ええと', 'あの', 'あのー', 'あのう',
     'ま', 'まあ', 'まー', 'うーん', 'んー', 'ふん', 'ふーん']);
+  const BACKCH = new Set(['うん', 'はい', 'そう', 'ええ', 'ふん', 'なんか', 'そうそう', 'うんうん']);   // 繰り返しを1つにまとめる相づち
   const isJa = () => $('lang').value.startsWith('ja');
 
+  // spaced = ブラウザが単語ごとにスペースで区切って返したかどうか
   const tokenize = text => {
     const t = text.trim();
-    if (!t) return [];
-    if (/\s/.test(t)) return t.split(/\s+/);
+    if (!t) return { tokens: [], spaced: false };
+    if (/\s/.test(t)) return { tokens: t.split(/\s+/), spaced: true };
     if ($('filler').checked && isJa() && window.Intl && Intl.Segmenter) {
-      return [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(t)].map(s => s.segment).filter(s => s.trim());
+      return { tokens: [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(t)].map(s => s.segment).filter(s => s.trim()), spaced: false };
     }
-    return [t];
+    return { tokens: [t], spaced: false };
   };
-
-  // 英数字どうしの間だけスペースを残し、日本語の単語間のスペースは詰める
+  // 英数字どうしの間だけスペースを残す
   const joinTokens = tokens => tokens.reduce((s, tk) =>
     s + (s && /[A-Za-z0-9]$/.test(s) && /^[A-Za-z0-9]/.test(tk) ? ' ' : '') + tk, '');
 
-  const parseDict = () => $('dict').value.split(/\r?\n/).map(line => {
+  const parseDict = () => (P().dict || '').split(/\r?\n/).map(line => {
     const m = line.match(/^\s*(.+?)\s*(?:→|->|=>|＝|=|\t)\s*(.+?)\s*$/);
     return m ? { from: m[1].replace(/\s+/g, ''), to: m[2] } : null;
   }).filter(r => r && r.from && r.from !== r.to).sort((a, b) => b.from.length - a.from.length);
-
   const applyDict = s => parseDict().reduce((acc, r) => acc.split(r.from).join(r.to), s);
 
-  // 「〜ます」「〜です」などで文が終わったところに句点を入れる（続きの言葉が来る場合は入れない）
+  // 「〜ます」「〜です」で文が終わったところに句点を入れる（続きの言葉が来る場合は入れない）
   const punctuate = s => {
     if (/[。？！?!]/.test(s)) return s;
-    s = s.replace(/(ですか|ますか|ませんか|ましたか|でしたか|でしょうか|ましょうか)(?!ね|ら|な|も|と|って|[。？])/g, '$1？');
-    s = s.replace(/(ませんでした|ました|ません|ます|でした|です|ください|ましょう)(?![。？]|か|が|けど|けれ|ので|のに|の|から|ね|よ(?!ろ)|し(?!か)|と|って|っけ|ら|わ|な|も|でしょ|だろ)/g, '$1。');
+    s = s.replace(/(ですか|ますか|ませんか|ましたか|でしたか|でしょうか|ましょうか)(?!ね|ら|な|も|と|って|みたい|[。？])/g, '$1？');
+    s = s.replace(/(ませんでした|ました|ません|ます|でした|です|ください|ましょう)(?![。？]|か|が|けど|けれ|ので|のに|の|から|ね|よ(?!ろ)|し(?!か)|と|って|て|っけ|ら|わ|な|も|でしょ|だろ|みたい)/g, '$1。');
     return s;
   };
 
-  // 1回分の認識結果 → 整えた文の配列
   const processText = raw => {
-    let tokens = tokenize(raw);
-    if ($('filler').checked && isJa()) tokens = tokens.filter(t => !FILLERS.has(t));
+    let { tokens, spaced } = tokenize(raw);
+    if ($('filler').checked && isJa()) {
+      // 自動で単語に分けた場合、「言えない」の「え」のように単語の一部を消さないよう、1文字のものは文頭だけ省く
+      tokens = tokens.filter((t, i) => !FILLERS.has(t) || (!spaced && t.length === 1 && i > 0))
+        .filter((t, i, a) => !(i > 0 && t === a[i - 1] && BACKCH.has(t)));   // 「うんうんうん」「はいはい」を1つに
+    }
     let s = joinTokens(tokens);
     if (!s) return [];
     s = applyDict(s);
-    if (!($('punct').checked && isJa())) return [s];
-    return punctuate(s).split(/(?<=[。？])/).map(x => x.trim()).filter(Boolean);
+    const parts = ($('punct').checked && isJa()) ? punctuate(s).split(/(?<=[。？])/) : [s];
+    return parts.map(x => x.trim()).filter(x => { const c = x.replace(/[。？]/g, ''); return c.length > 1 || /[一-龯々A-Za-z0-9]/.test(c); });   // 「か」「た」だけの切れ端は捨てる（漢字1文字は残す）
   };
 
-  /* ---------- 話者 ---------- */
-  const saveSpeakers = () => store(SKEY, JSON.stringify({ list: speakers, cur }));
+  // 前の文の続きとして始まる言葉（ここで始まる文は、前の文の句点を外してつなげる）
+  const CONT = /^(て|って|みたい|けど|けれど|ので)/;
+
+  // 直前の記録と重なっている部分（同じ言葉の二重記録）を取り除く
+  const norm = s => s.replace(/（不確実）/g, '').replace(/[\s。？、！]/g, '');
+  const overlapLen = (a, b) => {
+    for (let k = Math.min(a.length, b.length); k >= 4; k--) if (a.endsWith(b.slice(0, k))) return k;
+    return 0;
+  };
+
+  /* ---------- プロジェクト・記録の表示 ---------- */
+  const renderProjects = () => {
+    const box = $('projects');
+    box.textContent = '';
+    db.projects.forEach(p => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (p.id === db.pid ? ' cur' : '');
+      b.textContent = p.name;
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = p.sessions.length + '件';
+      b.appendChild(n);
+      b.setAttribute('aria-pressed', p.id === db.pid);
+      b.disabled = running && p.id !== db.pid;
+      b.addEventListener('click', () => { if (running || p.id === db.pid) return; db.pid = p.id; saveDB(); loadProject(); setStatus(`「${p.name}」に切り替えました。`); });
+      box.appendChild(b);
+    });
+    const add = document.createElement('button');
+    add.type = 'button'; add.className = 'chip'; add.textContent = '＋ 新しいプロジェクト';
+    add.disabled = running;
+    add.addEventListener('click', () => {
+      const p = makeProject('新しいプロジェクト ' + (db.projects.length + 1));
+      db.projects.push(p); db.pid = p.id; saveDB(); loadProject();
+      renameInline($('renameProject'), p.name, v => { p.name = v; saveDB(); renderProjects(); });
+    });
+    box.appendChild(add);
+  };
+
+  const renderSessions = () => {
+    const sel = $('session');
+    sel.textContent = '';
+    const p = P();
+    [...p.sessions].sort((a, b) => b.created - a.created).forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = `${s.title}（${s.text.length.toLocaleString()}文字）`;
+      if (s.id === p.sid) o.selected = true;
+      sel.appendChild(o);
+    });
+  };
+
+  const showSession = () => {
+    out.value = S().text;
+    out.scrollTop = out.scrollHeight;
+    lastNorm = ''; lastAt = 0;
+    hideUndo(); updateCount();
+  };
+
+  const loadProject = () => {
+    $('dict').value = P().dict || '';
+    renderProjects(); renderSessions(); renderSpeakers(); showSession();
+  };
+
+  // ボタンの位置に入力欄を出して名前を変える
+  const renameInline = (anchor, current, onDone) => {
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.value = current; inp.setAttribute('aria-label', '新しい名前');
+    anchor.hidden = true;
+    anchor.after(inp); inp.focus(); inp.select();
+    let finished = false;
+    const done = keep => {
+      if (finished) return; finished = true;
+      const v = inp.value.trim();
+      inp.remove(); anchor.hidden = false;
+      if (keep && v && v !== current) onDone(v);
+    };
+    inp.addEventListener('blur', () => done(true));
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+  };
+
+  $('session').addEventListener('change', e => { P().sid = e.target.value; saveDB(); showSession(); });
+  $('newSession').addEventListener('click', () => {
+    const s = makeSession(); P().sessions.push(s); P().sid = s.id; saveDB();
+    renderProjects(); renderSessions(); showSession();
+    setStatus(`「${s.title}」を作りました。「録音開始」で記録できます。`);
+  });
+  $('renameSession').addEventListener('click', e => renameInline(e.currentTarget, S().title, v => { S().title = v; saveDB(); renderSessions(); }));
+  $('renameProject').addEventListener('click', e => renameInline(e.currentTarget, P().name, v => { P().name = v; saveDB(); renderProjects(); }));
+
+  // 削除は2回押しで確定（元に戻せないため）
+  const armTimers = {};
+  const armed = (btn, label, armedLabel, action) => {
+    btn.addEventListener('click', () => {
+      if (!btn.classList.contains('armed')) {
+        btn.classList.add('armed'); btn.textContent = armedLabel;
+        clearTimeout(armTimers[btn.id]);
+        armTimers[btn.id] = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 3500);
+        return;
+      }
+      clearTimeout(armTimers[btn.id]);
+      btn.classList.remove('armed'); btn.textContent = label;
+      action();
+    });
+  };
+  armed($('delSession'), 'この記録を削除', 'もう一度押すと削除（元に戻せません）', () => {
+    const p = P(), title = S().title;
+    p.sessions = p.sessions.filter(s => s.id !== p.sid);
+    if (!p.sessions.length) p.sessions.push(makeSession());
+    p.sid = [...p.sessions].sort((a, b) => b.created - a.created)[0].id;
+    saveDB(); renderProjects(); renderSessions(); showSession();
+    setStatus(`「${title}」を削除しました。`);
+  });
+  armed($('delProject'), 'このプロジェクトを削除', 'もう一度押すと削除（中の記録もすべて消えます）', () => {
+    const name = P().name;
+    db.projects = db.projects.filter(p => p.id !== db.pid);
+    if (!db.projects.length) db.projects.push(makeProject('マイプロジェクト'));
+    db.pid = db.projects[0].id;
+    saveDB(); loadProject();
+    setStatus(`プロジェクト「${name}」を削除しました。`);
+  });
+
+  /* ---------- 話者（プロジェクトごと） ---------- */
   const renderSpeakers = () => {
-    const box = $('speakers');
+    const box = $('speakers'), p = P();
     box.textContent = '';
     const make = (label, idx, key) => {
       const wrap = document.createElement('div');
-      wrap.className = 'spk' + (cur === idx ? ' cur' : '');
+      wrap.className = 'spk' + (p.cur === idx ? ' cur' : '');
       const b = document.createElement('button');
       b.type = 'button';
       if (key) { const k = document.createElement('span'); k.className = 'key'; k.textContent = key; b.appendChild(k); }
       b.appendChild(document.createTextNode(label));
-      b.setAttribute('aria-pressed', cur === idx);
-      b.addEventListener('click', () => { cur = idx; saveSpeakers(); renderSpeakers(); });
+      b.setAttribute('aria-pressed', p.cur === idx);
+      b.addEventListener('click', () => { p.cur = idx; saveDB(); renderSpeakers(); });
       if (idx >= 0) b.addEventListener('dblclick', () => renameSpeaker(idx, wrap));
       wrap.appendChild(b);
       if (idx >= 0) {
         const x = document.createElement('button');
         x.type = 'button'; x.className = 'x'; x.textContent = '×';
         x.setAttribute('aria-label', label + 'を削除');
-        x.addEventListener('click', () => { speakers.splice(idx, 1); if (cur === idx) cur = -1; else if (cur > idx) cur--; saveSpeakers(); renderSpeakers(); });
+        x.addEventListener('click', () => { p.speakers.splice(idx, 1); if (p.cur === idx) p.cur = -1; else if (p.cur > idx) p.cur--; saveDB(); renderSpeakers(); });
         wrap.appendChild(x);
       }
       box.appendChild(wrap);
     };
     make('名前なし', -1, '0');
-    speakers.forEach((n, i) => make(n, i, i < 9 ? String(i + 1) : ''));
+    p.speakers.forEach((n, i) => make(n, i, i < 9 ? String(i + 1) : ''));
     const add = document.createElement('button');
     add.type = 'button'; add.textContent = '＋ 人を追加';
-    add.addEventListener('click', () => { speakers.push(String.fromCharCode(65 + speakers.length % 26) + 'さん'); saveSpeakers(); renderSpeakers(); });
+    add.addEventListener('click', () => { p.speakers.push(String.fromCharCode(65 + p.speakers.length % 26) + 'さん'); saveDB(); renderSpeakers(); });
     box.appendChild(add);
   };
   const renameSpeaker = (idx, wrap) => {
+    const p = P();
     const inp = document.createElement('input');
-    inp.type = 'text'; inp.value = speakers[idx]; inp.setAttribute('aria-label', '名前');
+    inp.type = 'text'; inp.value = p.speakers[idx]; inp.setAttribute('aria-label', '名前');
     wrap.replaceWith(inp); inp.focus(); inp.select();
-    const done = () => { const v = inp.value.trim(); if (v) speakers[idx] = v; saveSpeakers(); renderSpeakers(); };
+    const done = () => { const v = inp.value.trim(); if (v) p.speakers[idx] = v; saveDB(); renderSpeakers(); };
     inp.addEventListener('blur', done);
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = speakers[idx]; inp.blur(); } });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = p.speakers[idx]; inp.blur(); } });
   };
-  renderSpeakers();
 
   document.addEventListener('keydown', e => {
     const t = e.target.tagName;
     if (t === 'TEXTAREA' || t === 'INPUT' || t === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9]$/.test(e.key)) {
-      const n = Number(e.key);
-      if (n === 0) cur = -1; else if (n <= speakers.length) cur = n - 1; else return;
-      saveSpeakers(); renderSpeakers();
+      const p = P(), n = Number(e.key);
+      if (n === 0) p.cur = -1; else if (n <= p.speakers.length) p.cur = n - 1; else return;
+      saveDB(); renderSpeakers();
     }
   });
 
-  /* ---------- 追記 ---------- */
+  /* ---------- テキスト欄 ---------- */
+  const updateCount = () => { $('count').textContent = out.value.length.toLocaleString() + '文字'; };
+  const persist = () => { S().text = out.value; updateCount(); saveSoon(); };
+  out.addEventListener('input', () => { persist(); hideUndo(); });
+
   const appendLine = (text, unsure) => {
+    // 直前60秒以内の記録と重なる部分は捨てる
+    if ($('dedupe').checked) {
+      const n = norm(text);
+      if (n && lastNorm && Date.now() - lastAt < 60000) {
+        const k = n.length >= 2 && lastNorm.endsWith(n) ? n.length : overlapLen(lastNorm, n);
+        if (k === n.length) return;
+        if (k) text = n.slice(k);
+      }
+      if (n) { lastNorm = n; lastAt = Date.now(); }
+    }
     const sentences = processText(text);
     if (!sentences.length) return;
     if (unsure) sentences[sentences.length - 1] += '（不確実）';
-    const who = cur >= 0 && speakers[cur] ? speakers[cur] + ': ' : '';
+    const p = P();
+    const who = p.cur >= 0 && p.speakers[p.cur] ? p.speakers[p.cur] + ': ' : '';
     const head = ($('stamp').checked ? `[${now()}] ` : '') + who;
     const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
-    out.value += (out.value && !out.value.endsWith('\n') ? '\n' : '') + head + sentences.join('\n') + '\n';
+    if (CONT.test(sentences[0]) && /。\n$/.test(out.value) && Date.now() - lastAppendAt < 10000) {
+      out.value = out.value.replace(/。\n$/, '') + sentences.join('\n') + '\n';
+    } else {
+      out.value += (out.value && !out.value.endsWith('\n') ? '\n' : '') + head + sentences.join('\n') + '\n';
+    }
     if (atBottom) out.scrollTop = out.scrollHeight;
-    persist();
-    hideUndo();
+    persist(); hideUndo();
+    lastAppendAt = Date.now();
+    if (stallWarned) { stallWarned = false; setStatus('録音中… 話した内容が下に追加されていきます。'); }
   };
 
-  // 確定しないまま途切れた文字を捨てずに残す（声が重なると起きやすい）
   const flushPending = () => {
     if (pending.trim()) appendLine(pending, true);
     pending = '';
     interim.textContent = '';
   };
 
-  /* ---------- 画面の自動スリープを防ぐ（長い会議で録音が止まらないように） ---------- */
-  const lockScreen = async () => {
-    try { if ('wakeLock' in navigator && running) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
-  };
+  /* ---------- 画面の自動スリープを防ぐ ---------- */
+  const lockScreen = async () => { try { if ('wakeLock' in navigator && running) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} };
   const unlockScreen = () => { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running) lockScreen(); });
   window.addEventListener('beforeunload', e => { if (running) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- 音声認識 ---------- */
+  const lockIds = [...optIds, 'lang', 'dict', 'tidy', 'session', 'newSession', 'renameSession', 'delSession', 'renameProject', 'delProject', 'importFile', 'mergeToSession'];
   const setRunningUI = on => {
     rec.classList.toggle('on', on);
     $('recLabel').textContent = on ? '録音停止' : '録音開始';
-    // 録音中は設定を固定（時刻が途中で消えるなどの誤操作を防ぐ）
-    [...optIds, 'lang', 'dict', 'tidy'].forEach(id => { $(id).disabled = on; });
+    lockIds.forEach(id => { $(id).disabled = on; });
+    renderProjects();
     clearInterval(clock);
     if (on) {
-      const tick = () => { const s = Math.floor((Date.now() - startedAt) / 1000); $('elapsed').textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+      const tick = () => {
+        const s = Math.floor((Date.now() - startedAt) / 1000);
+        $('elapsed').textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`;
+        if (!stallWarned && Date.now() - lastAppendAt > 90000) {
+          stallWarned = true;
+          setStatus('1分半以上、文字になっていません。マイクに声が届いているか、マイクの近くで話しているか確認してください。', true);
+        }
+      };
       tick(); clock = setInterval(tick, 1000);
     } else {
       $('elapsed').textContent = '';
@@ -319,18 +536,12 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     recog.continuous = true;
     recog.interimResults = true;
     recog.maxAlternatives = 1;
-
-    // 単語登録した言葉を聞き取りやすくする（対応ブラウザのみ）
     if (phrasesOK && 'SpeechRecognitionPhrase' in window) {
       const words = [...new Set(parseDict().map(r => r.to))].slice(0, 100);
       if (words.length) { try { recog.phrases = words.map(w => new window.SpeechRecognitionPhrase(w, 5.0)); } catch (e) { phrasesOK = false; } }
     }
-
     const touch = () => { lastEvent = Date.now(); };
-    recog.onstart = touch;
-    recog.onaudiostart = touch;
-    recog.onspeechstart = touch;
-    recog.onspeechend = touch;
+    recog.onstart = touch; recog.onaudiostart = touch; recog.onspeechstart = touch; recog.onspeechend = touch;
 
     recog.onresult = e => {
       touch();
@@ -341,13 +552,13 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
         else temp += r[0].transcript;
       }
       pending = temp;
-      interim.textContent = joinTokens(tokenize(temp));
+      interim.textContent = joinTokens(tokenize(temp).tokens);
     };
 
     recog.onerror = e => {
       touch();
       if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error === 'phrases-not-supported') { phrasesOK = false; return; }  // 未対応なら単語の聞き取り強化だけ外して続ける
+      if (e.error === 'phrases-not-supported') { phrasesOK = false; return; }
       const msgs = {
         'not-allowed': 'マイクの使用が許可されていません。アドレスバーのマイクのアイコンから許可してください。',
         'service-not-allowed': 'このブラウザでは音声認識が使えません。ChromeかEdgeで開いてください。',
@@ -360,7 +571,6 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
       if (fatal) stop(true);
     };
 
-    // 無音や認識の混乱で止まったら、すぐに新しいセッションで再開する
     recog.onend = () => {
       flushPending();
       if (running) setTimeout(() => { if (running) { try { startSession(); } catch (err) {} } }, 150);
@@ -373,18 +583,15 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   const start = () => {
     try {
       running = true;
-      startedAt = Date.now();
+      startedAt = lastAppendAt = Date.now();
+      stallWarned = false;
       startSession();
       setRunningUI(true);
       lockScreen();
-      setStatus('録音中… 話した内容が下に追加されていきます。');
-      // 反応が12秒以上ない＝固まったとみなして作り直す
+      setStatus(`録音中…「${P().name}」の「${S().title}」に追加されていきます。`);
       clearInterval(watchdog);
       watchdog = setInterval(() => {
-        if (running && Date.now() - lastEvent > 12000) {
-          lastEvent = Date.now();
-          try { recog.abort(); } catch (e) {}
-        }
+        if (running && Date.now() - lastEvent > 12000) { lastEvent = Date.now(); try { recog.abort(); } catch (e) {} }
       }, 3000);
     } catch (e) {
       running = false;
@@ -399,6 +606,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     if (recog) { try { recog.stop(); } catch (e) {} }
     setRunningUI(false);
     unlockScreen();
+    saveDB(); renderSessions(); renderProjects();
     if (!keepMsg) setStatus('停止しました。');
   };
 
@@ -410,28 +618,40 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 
   /* ---------- 今のテキストを整える ---------- */
   const hideUndo = () => { undoText = null; $('undo').hidden = true; };
+  const toSec = m => (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
   $('tidy').addEventListener('click', () => {
-    const before = out.value;
-    const lines = [];
+    const before = out.value, lines = [];
+    let prevNorm = '', prevT = -1;
     for (const line of before.split(/\r?\n/)) {
       if (!line.trim()) { lines.push(line); continue; }
-      const m = line.match(/^(\[\d{1,2}:\d{2}:\d{2}\]\s?)?(.*)$/);
-      let head = m[1] || '', body = m[2];
+      const m = line.match(/^(\[(\d{1,2}):(\d{2}):(\d{2})\]\s?)?(.*)$/);
+      let head = m[1] || '', body = m[5];
+      const t = head ? toSec([0, m[2], m[3], m[4]]) : -1;
       if (head) { const sp = body.match(/^([^:：\s]{1,12}[:：]\s?)/); if (sp) { head += sp[1]; body = body.slice(sp[1].length); } }
       const unsure = /（不確実）\s*$/.test(body);
       body = body.replace(/（不確実）\s*$/, '');
+      // 時刻付きの行が、60秒以内の直前の発言と重なっていたら重なりを削る
+      if ($('dedupe').checked && head && prevNorm && t >= prevT && t - prevT <= 60) {
+        const n = norm(body);
+        const k = n.length >= 2 && prevNorm.endsWith(n) ? n.length : overlapLen(prevNorm, n);
+        if (k && k === n.length) continue;
+        if (k) body = n.slice(k);
+      }
       const sentences = processText(body);
-      if (!sentences.length) { if (head.trim()) lines.push(head.trimEnd()); continue; }
+      if (!sentences.length) { if (head.trim() && /[:：]\s?$/.test(head)) lines.push(head.trimEnd()); continue; }
       if (unsure) sentences[sentences.length - 1] += '（不確実）';
-      lines.push(head + sentences.join('\n'));
+      const last = lines.length - 1;
+      if (!head && last >= 0 && CONT.test(sentences[0]) && /。$/.test(lines[last])) {
+        lines[last] = lines[last].replace(/。$/, '') + sentences.shift();
+      }
+      if (sentences.length) lines.push(head + sentences.join('\n'));
+      if (head) { prevNorm = norm(sentences.join('')); prevT = t; } else prevNorm += norm(sentences.join(''));
     }
     const after = lines.join('\n');
     if (after === before) { setStatus('整える箇所はありませんでした。'); return; }
-    out.value = after;
-    persist();
-    undoText = before;
-    $('undo').hidden = false;
-    setStatus('テキスト全体を整えました。気に入らなければ「元に戻す」を押してください。');
+    out.value = after; persist();
+    undoText = before; $('undo').hidden = false;
+    setStatus('記録全体を整えました。気に入らなければ「元に戻す」を押してください。');
   });
   $('undo').addEventListener('click', () => {
     if (undoText === null) return;
@@ -440,45 +660,47 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   });
 
   /* ---------- コピー・保存・クリア ---------- */
-  const copyText = async (ta) => {
+  const copyText = async ta => {
     try { await navigator.clipboard.writeText(ta.value); setStatus('コピーしました。'); }
     catch (e) { ta.select(); setStatus('自動コピーできませんでした。選択した状態なので Ctrl+C（Macは⌘+C）でコピーしてください。', true); }
   };
-  const saveText = (text, prefix) => {
-    const d = new Date();
-    const name = `${prefix}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const safeName = s => s.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60);
+  const download = (text, name, type) => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const a = Object.assign(document.createElement('a'), { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const stampNow = () => { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; };
+  const saveText = (text, prefix) => {
+    const name = `${safeName(prefix)}_${stampNow()}.txt`;
+    download(text, name, 'text/plain;charset=utf-8');
     setStatus(name + ' を保存しました。');
   };
   $('copy').addEventListener('click', () => copyText(out));
-  $('save').addEventListener('click', () => saveText(out.value, '文字起こし' + (cur >= 0 ? '_' + speakers[cur] : '')));
+  $('save').addEventListener('click', () => {
+    const p = P();
+    const head = `${p.name}／${S().title}\n\n`;
+    saveText(head + out.value, `${p.name}_${S().title}` + (p.cur >= 0 ? '_' + p.speakers[p.cur] : ''));
+  });
 
-  let armTimer = null;
-  $('clear').addEventListener('click', () => {
-    const b = $('clear');
-    if (!b.classList.contains('armed')) {
-      b.classList.add('armed'); b.textContent = 'もう一度押すと消去';
-      clearTimeout(armTimer);
-      armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = 'クリア'; }, 3000);
-      return;
-    }
-    clearTimeout(armTimer);
-    b.classList.remove('armed'); b.textContent = 'クリア';
+  armed($('clear'), 'クリア', 'もう一度押すと消去', () => {
     undoText = out.value; $('undo').hidden = false;
-    out.value = ''; persist(); setStatus('消去しました。間違えた場合は「元に戻す」で戻せます。');
+    out.value = ''; persist(); setStatus('この記録を消去しました。間違えた場合は「元に戻す」で戻せます。');
   });
 
   /* ---------- 複数端末の記録を時刻順にまとめる ---------- */
   const mergeOut = $('mergeOut');
   $('files').addEventListener('change', async e => {
     const texts = await Promise.all([...e.target.files].map(f => f.text()));
-    mergeOut.value = texts.join('\n');
+    mergeOut.value = (mergeOut.value ? mergeOut.value.replace(/\n*$/, '\n') : '') + texts.join('\n');
     setStatus(e.target.files.length + '件のファイルを読み込みました。「時刻順にまとめる」を押してください。');
+    e.target.value = '';
   });
-
+  $('mergeAddCurrent').addEventListener('click', () => {
+    mergeOut.value = (mergeOut.value ? mergeOut.value.replace(/\n*$/, '\n') : '') + out.value;
+    setStatus('今の記録を追加しました。');
+  });
   $('merge').addEventListener('click', () => {
     const re = /^\[(\d{1,2}):(\d{2}):(\d{2})\]\s?/;
     const entries = [];
@@ -487,17 +709,63 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
       const line = raw.trimEnd();
       if (!line.trim()) continue;
       const m = line.match(re);
-      if (m) entries.push({ t: (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), i: order++, text: line });
+      if (m) entries.push({ t: toSec(m), i: order++, text: line });
       else if (entries.length) entries[entries.length - 1].text += '\n' + line;
       else skipped++;
     }
     if (!entries.length) { setStatus('時刻付きの行が見つかりませんでした。「時刻を付ける」をオンにして録音したテキストを使ってください。', true); return; }
     entries.sort((a, b) => a.t - b.t || a.i - b.i);
     mergeOut.value = entries.map(x => x.text).join('\n') + '\n';
-    setStatus(`${entries.length}行を時刻順に並べ替えました。` + (skipped ? `（時刻のない先頭の${skipped}行は除外）` : ''));
+    setStatus(`${entries.length}件の発言を時刻順に並べ替えました。` + (skipped ? `（時刻のない先頭の${skipped}行は除外）` : ''));
+  });
+  $('mergeToSession').addEventListener('click', () => {
+    if (!mergeOut.value.trim()) { setStatus('まとめる内容がありません。', true); return; }
+    const s = makeSession(fmtTitle(Date.now()).replace('の記録', 'のまとめ'), mergeOut.value);
+    P().sessions.push(s); P().sid = s.id; saveDB();
+    renderProjects(); renderSessions(); showSession();
+    setStatus(`「${s.title}」としてこのプロジェクトに保存しました。`);
   });
   $('mergeCopy').addEventListener('click', () => copyText(mergeOut));
-  $('mergeSave').addEventListener('click', () => saveText(mergeOut.value, '文字起こし_まとめ'));
+  $('mergeSave').addEventListener('click', () => saveText(mergeOut.value, P().name + '_まとめ'));
+
+  /* ---------- バックアップ ---------- */
+  $('exportAll').addEventListener('click', () => {
+    saveDB();
+    const name = `文字起こし_バックアップ_${stampNow()}.json`;
+    download(JSON.stringify({ app: 'mojiokoshi', version: 2, exported: new Date().toISOString(), projects: db.projects }, null, 1), name, 'application/json');
+    setStatus(name + ' を書き出しました。');
+  });
+  $('importFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const list = Array.isArray(data.projects) ? data.projects : [];
+      let added = 0;
+      for (const p of list) {
+        if (!p || typeof p.name !== 'string' || !Array.isArray(p.sessions)) continue;
+        const sessions = p.sessions.filter(s => s && typeof s.text === 'string').map(s => ({
+          id: newId(), title: String(s.title || fmtTitle(s.created || Date.now())), created: Number(s.created) || Date.now(), text: s.text
+        }));
+        if (!sessions.length) continue;
+        const exists = db.projects.some(q => q.name === p.name);
+        db.projects.push({
+          id: newId(), name: exists ? p.name + '（読み込み）' : p.name, dict: String(p.dict || ''),
+          speakers: Array.isArray(p.speakers) ? p.speakers.map(String) : ['Aさん', 'Bさん', 'Cさん'], cur: -1,
+          sessions, sid: sessions[sessions.length - 1].id
+        });
+        added++;
+      }
+      if (!added) throw new Error('empty');
+      saveDB(); renderProjects();
+      setStatus(`${added}件のプロジェクトを読み込みました。上のプロジェクト一覧から選べます。`);
+    } catch (err) {
+      setStatus('読み込めませんでした。このページで書き出したバックアップファイル（.json）を選んでください。', true);
+    }
+  });
+
+  loadProject();
 }
 </script>
 </body>
